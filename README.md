@@ -6,6 +6,8 @@ DEM terrain, 3D city models, environmental orbit cycle, geotagged digital
 assets, own·impact·engage·earn loop). Native ES modules, local Three.js r169,
 **no build step**, no network requests.
 
+![kafcade img](kafcade-hero1.png)
+
 ## Run
 
 ```bash
