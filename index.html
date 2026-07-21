@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="KAFCADE: NEW REALITY — a space metaverse traversal game. Geospatial-data-powered colony world. Browser-native, no build step.">
+<title>KAFCADE: NEW REALITY — Space Metaverse</title>
+<link rel="stylesheet" href="./css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<noscript><div class="fatal">JavaScript is required to enter KAFCADE: NEW REALITY.</div></noscript>
+
+<canvas id="gl" aria-label="KAFCADE NEW REALITY 3D viewport"></canvas>
+<div id="scanlines" aria-hidden="true"></div>
+<div id="vignette" aria-hidden="true"></div>
+
+<!-- ============ LOADING ============ -->
+<div id="loading" class="layer visible" role="status" aria-live="polite">
+  <div class="load-core">
+    <div class="logo-glitch" data-text="KAFCADE">KAFCADE</div>
+    <div class="logo-sub">NEW REALITY — SPACE METAVERSE</div>
+    <div class="bar-wrap"><div id="loadbar" class="bar"></div></div>
+    <div id="loadstatus" class="load-status">Linking orbital relay…</div>
+    <div class="load-tips" id="loadtip">TIP: Hold LEFT MOUSE to fire a tether at any highlighted surface.</div>
+  </div>
+</div>
+
+<!-- ============ MAIN MENU ============ -->
+<div id="menu" class="layer" role="dialog" aria-label="Main menu">
+  <header class="menu-head">
+    <div class="logo-glitch small" data-text="KAFCADE">KAFCADE</div>
+    <div class="logo-sub">NEW REALITY · NEW MERIDIA COLONY — SECTOR 7</div>
+    <div id="profile-chip">LV 1 · ⬡ 0 · STREAK 0d</div>
+  </header>
+  <div class="menu-body">
+    <section class="char-select" aria-label="Operative selection">
+      <h2 class="panel-title">SELECT OPERATIVE</h2>
+      <div class="char-cards">
+        <button class="char-card selected" id="char0" data-char="0" aria-pressed="true">
+          <span class="char-name">MIRA</span>
+          <span class="char-alias">"FIELD SCOUT"</span>
+          <span class="char-desc">Geospatial field scout. Hoodie rig, glasses HUD-link, wrist tether-shooter. Heritage &amp; eco certified.</span>
+          <span class="char-stats">AGI █████░ &nbsp;PWR ███░░░ &nbsp;TETHER █████░</span>
+        </button>
+        <button class="char-card" id="char1" data-char="1" aria-pressed="false">
+          <span class="char-name">VESPER</span>
+          <span class="char-alias">"ORBITAL WRAITH"</span>
+          <span class="char-desc">Syndicate defector. Chrome exo-weave, twin filament projectors, zero-g tuned.</span>
+          <span class="char-stats">AGI ████░░ &nbsp;PWR ████░░ &nbsp;TETHER █████░</span>
+        </button>
+      </div>
+      <div id="store" aria-label="Suit accent store">
+        <h3 class="store-title">SUIT ACCENTS — EARNED CREDITS ONLY</h3>
+        <div id="store-row"></div>
+      </div>
+    </section>
+    <nav class="menu-actions" aria-label="Menu actions">
+      <button id="btn-start" class="btn primary">▶ ENTER NEW MERIDIA</button>
+      <button id="btn-settings" class="btn">SETTINGS</button>
+      <button id="btn-controls" class="btn">CONTROLS</button>
+      <div class="menu-meta">
+        <span id="menu-quality">QUALITY: AUTO</span> · <span id="menu-sky">SKY: ECLIPSE</span>
+      </div>
+      <div class="menu-missions" id="menu-missions"></div>
+    </nav>
+  </div>
+  <footer class="menu-foot">MOUSE+KEYBOARD · DESKTOP BROWSER · SPACE DATA POWERED · <span id="build-tag">BUILD 2.0</span></footer>
+</div>
+
+<!-- ============ HUD ============ -->
+<div id="hud" class="layer passthrough" aria-hidden="false">
+  <div id="crosshair" class="ch-invalid" aria-hidden="true"><span></span></div>
+  <div id="hud-tl">
+    <div id="hud-speed"><b id="speed-val">0</b><small> KM/H</small></div>
+    <div id="hud-state">GROUND</div>
+    <div id="hud-alt"><b id="alt-val">0</b><small> M ALT</small></div>
+  </div>
+  <div id="hud-tr">
+    <div id="hud-clock">ECLIPSE</div>
+    <div id="hud-profile">LV 1 · ⬡ 0</div>
+    <div id="hud-fps" class="hidden"><b id="fps-val">60</b> FPS</div>
+  </div>
+  <div id="hud-missions"></div>
+  <div id="hud-hint">WASD MOVE · SPACE JUMP · LMB TETHER · RMB ZIP · SHIFT DIVE · ESC PAUSE</div>
+  <div id="hud-web" class="hidden">TETHER ▸ <b id="web-len">0m</b></div>
+  <div id="hud-prompt" class="hidden">HOLD <b>E</b> — SCAN HERITAGE<span id="prompt-bar"><i></i></span></div>
+  <div id="notifications" aria-live="polite"></div>
+</div>
+
+<!-- ============ PAUSE ============ -->
+<div id="pause" class="layer" role="dialog" aria-label="Paused">
+  <div class="panel">
+    <h2 class="panel-title">// PAUSED</h2>
+    <div class="pause-stats" id="pause-stats"></div>
+    <div class="pause-missions" id="pause-missions"></div>
+    <button id="btn-resume" class="btn primary">RESUME</button>
+    <button id="btn-p-settings" class="btn">SETTINGS</button>
+    <button id="btn-respawn" class="btn">RESPAWN</button>
+    <button id="btn-quit" class="btn danger">QUIT TO MENU</button>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div id="settings" class="layer" role="dialog" aria-label="Settings">
+  <div class="panel wide">
+    <h2 class="panel-title">// SETTINGS</h2>
+    <div class="set-grid">
+      <label>QUALITY PRESET
+        <select id="set-quality">
+          <option value="auto">AUTO (RECOMMENDED)</option>
+          <option value="high">HIGH</option>
+          <option value="medium">MEDIUM</option>
+          <option value="low">LOW</option>
+        </select>
+      </label>
+      <label>SKY MODE
+        <select id="set-sky">
+          <option value="dusk">ECLIPSE</option>
+          <option value="night">NIGHT SIDE</option>
+          <option value="day">ORBITAL DAY</option>
+          <option value="cycle">FULL ORBIT</option>
+        </select>
+      </label>
+      <label>GRAVITY
+        <select id="set-gravity">
+          <option value="orbital">ORBITAL (1.0g)</option>
+          <option value="lunar">LUNAR (0.55g)</option>
+        </select>
+      </label>
+      <label>MOUSE SENSITIVITY <output id="out-sens">1.0</output>
+        <input type="range" id="set-sens" min="0.2" max="3" step="0.1" value="1">
+      </label>
+      <label>FIELD OF VIEW <output id="out-fov">75</output>
+        <input type="range" id="set-fov" min="60" max="100" step="1" value="75">
+      </label>
+      <label>MASTER VOLUME <output id="out-vol">70</output>
+        <input type="range" id="set-vol" min="0" max="100" step="1" value="70">
+      </label>
+      <label>MUSIC
+        <select id="set-music">
+          <option value="ambient">AMBIENT (LOW-TONE)</option>
+          <option value="trailer">THEME (PROPRIETARY)</option>
+          <option value="off">OFF</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="set-muteall"> MUTE ALL AUDIO (M)</label>
+      <label class="check"><input type="checkbox" id="set-musicpause"> PAUSE MUSIC (N)</label>
+      <label class="check"><input type="checkbox" id="set-inverty"> INVERT Y AXIS</label>
+      <label class="check"><input type="checkbox" id="set-shake" checked> CAMERA SHAKE</label>
+      <label class="check"><input type="checkbox" id="set-motion" checked> CAMERA MOTION EFFECTS</label>
+      <label class="check"><input type="checkbox" id="set-toggle-swing"> TOGGLE TETHER (INSTEAD OF HOLD)</label>
+      <label class="check"><input type="checkbox" id="set-bigcross"> LARGE CROSSHAIR</label>
+      <label class="check"><input type="checkbox" id="set-flash" checked> NEON FLICKER</label>
+    </div>
+    <button id="btn-set-back" class="btn primary">BACK</button>
+  </div>
+</div>
+
+<!-- ============ CONTROLS ============ -->
+<div id="controls" class="layer" role="dialog" aria-label="Controls">
+  <div class="panel wide">
+    <h2 class="panel-title">// CONTROLS</h2>
+    <div class="ctl-grid">
+      <span>W A S D</span><span>Move / pump tether</span>
+      <span>MOUSE</span><span>Look</span>
+      <span>SPACE</span><span>Jump / wall-jump / tether boost (while swinging)</span>
+      <span>LMB (hold)</span><span>Fire tether &amp; swing — aim at structures</span>
+      <span>RMB (hold)</span><span>Zip-pull toward anchor</span>
+      <span>SHIFT</span><span>Sprint (ground) / Dive (air)</span>
+      <span>NEAR WALL</span><span>Wall-run automatic while airborne</span>
+      <span>⬡ SHARDS</span><span>Collect geotagged data shards → credits &amp; XP</span>
+      <span>E (hold)</span><span>Scan heritage holograms → lore + XP</span>
+      <span>◆ PODS</span><span>Restore bio pods on dunes &amp; rooftops</span>
+      <span>M</span><span>Mute / unmute all audio</span>
+      <span>N</span><span>Pause / resume music</span>
+      <span>R</span><span>Respawn</span>
+      <span>T</span><span>Advance orbit phase</span>
+      <span>F3</span><span>FPS overlay</span>
+      <span>ESC / P</span><span>Pause</span>
+    </div>
+    <button id="btn-ctl-back" class="btn primary">BACK</button>
+  </div>
+</div>
+
+<!-- ============ ERROR / CTX LOST / TEST ============ -->
+<div id="errorbox" class="layer" role="alert">
+  <div class="panel danger-panel">
+    <h2 class="panel-title">// SYSTEM FAULT</h2>
+    <pre id="error-text"></pre>
+    <button id="btn-reload" class="btn primary">REBOOT</button>
+  </div>
+</div>
+<div id="ctxlost" class="layer" role="alert">
+  <div class="panel"><h2 class="panel-title">// GPU LINK LOST</h2><p>Attempting re-acquisition…</p></div>
+</div>
+<div id="testlog" class="layer passthrough" aria-hidden="true"></div>
+
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
