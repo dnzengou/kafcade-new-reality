@@ -115,6 +115,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--amber);out
   font-size:.68rem;letter-spacing:.18em;color:#9fb2d8;background:rgba(8,12,26,.6);padding:.5rem 1rem;
   border:1px solid rgba(34,230,255,.2);transition:opacity 1s;white-space:nowrap}
 #hud-web{position:fixed;bottom:8.4vh;left:50%;transform:translateX(-50%);font-family:var(--mono);color:var(--cyan);font-size:.75rem;letter-spacing:.2em}
+#hud-chain{margin-top:.25rem;color:#7dff9b;font-family:var(--mono);font-size:.7rem;letter-spacing:.12em;text-shadow:0 0 6px rgba(125,255,155,.55)}
+#hud-action{position:fixed;bottom:19vh;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:.78rem;letter-spacing:.2em;color:#ffe08a;background:rgba(10,14,28,.72);border:1px solid rgba(255,224,138,.5);padding:.55rem 1.2rem;text-shadow:0 0 8px rgba(255,224,138,.6);clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}
 .hidden{display:none!important}
 #notifications{position:fixed;top:12vh;right:2vw;display:flex;flex-direction:column;gap:.5rem;align-items:flex-end}
 .toast{font-family:var(--mono);font-size:.75rem;letter-spacing:.1em;background:var(--panel);border-left:3px solid var(--cyan);

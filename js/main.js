@@ -15,6 +15,12 @@ import { buildCity, bindSignUniforms } from './city/citygen.js';
 import { buildTerrain } from './city/terrain.js';
 import { ARM } from './meta/arm.js';
 import { WorldLayer } from './meta/world.js';
+import { KafCade, ENTITY } from './meta/kafcade.js';
+import { KafCa, TOPIC } from './meta/kafca.js';
+import { Chain, OnChainAdapter } from './meta/chain.js';
+import { EvoMetaClaw } from './meta/evometaclaw.js';
+import { LandTenure } from './meta/land.js';
+import { MissionControl } from './meta/mission_control.js';
 import { Sky } from './sky.js';
 import { createCharacter } from './characters/rig.js';
 import { Animator } from './characters/anim.js';
@@ -68,6 +74,7 @@ const $ = (id) => document.getElementById(id);
 // ================= module state =================
 let renderer, composer, bloomPass, scene, camera3, sky, city, colliders, layout;
 let player, webs, cam, input, hud, menus, quality, audio, arm, world;
+let cade, kafca, chain, evo, land, mc;
 let chars = [], anims = [], previewRig = null;
 let sessionT = 0, startT = 0, fps = 60, fpsCount = 0, fpsT = 0;
 let showFps = false;
@@ -143,10 +150,29 @@ async function boot() {
       webs = new WebSystem(scene);
       menus = new Menus(menuActions, Settings);
       menus.syncSettings();
-      // ARM metaverse economy layer
+      // ---- Metaverse economy: ARM ----
       arm = new ARM();
       arm.buildShards(city, layout, scene);
+      // ---- KafCade (world registry) + KafCa (streaming) + Chain (economic) ----
+      cade = new KafCade();
+      kafca = new KafCa();
+      chain = new Chain();
+      // one-time boot sync so chain balance mirrors career credits
+      if (chain.credits(chain.address()) < arm.profile.credits) {
+        chain.earn(arm.profile.credits - chain.credits(chain.address()));
+      }
+      // seed cade with baseline entities (transient; regenerated per boot)
+      for (const s of arm.shards.items) cade.register({ kind: ENTITY.SHARD, x: s.x, z: s.z, y: s.y, durable: false });
+      // event bus: ARM lifts into KafCa topics + UI/audio
       arm.onEvent = (kind, payload) => {
+        if (kafca) {
+          if (kind === 'shard') kafca.publish(TOPIC.SHARD, { at: player.pos.toArray() });
+          else if (kind === 'mission') kafca.publish(TOPIC.MISSION, payload);
+        }
+        if (chain && (kind === 'shard' || kind === 'mission' || kind === 'levelup' || kind === 'onboarded')) {
+          const bonus = kind === 'onboarded' ? 50 : kind === 'mission' ? payload.reward : kind === 'levelup' ? 20 : 12;
+          chain.earn(bonus);
+        }
         if (kind === 'shard') { hud.notify(`DATA SHARD SECURED · +12⬡ +15XP`); audio.ui(); }
         else if (kind === 'mission') { hud.notify(`MISSION COMPLETE — ${payload.label} · +${payload.reward}⬡`, 'info', 5000); audio.zip(); }
         else if (kind === 'levelup') { hud.notify(`LEVEL UP — OPERATIVE LV ${payload}`, 'info', 5000); audio.walljump(); }
@@ -155,9 +181,30 @@ async function boot() {
       menus.setARM(arm);
       arm.applyEquipped(chars);
       world = new WorldLayer(scene, layout, colliders, arm);
+      // register world entities in KafCade
+      for (const m of world.monuments) cade.register({ kind: ENTITY.MONUMENT, x: m.x, z: m.z, y: 0.1, mType: m.kind, durable: false });
+      for (const p of world.pods.items) cade.register({ kind: ENTITY.POD, x: p.x, z: p.z, y: p.y, durable: false });
       world.onEvent = (kind, payload) => {
+        if (kafca) {
+          if (kind === 'pod') kafca.publish(TOPIC.POD, { at: player.pos.toArray() });
+          else if (kind === 'scan') kafca.publish(TOPIC.SCAN, { text: payload });
+        }
+        if (chain) chain.earn(kind === 'pod' ? 10 : 20);
         if (kind === 'pod') { hud.notify(`BIO POD RESTORED · +10⬡ +12XP`); audio.walljump(); }
         else if (kind === 'scan') { hud.notify(payload, 'info', 6500); audio.zip(); }
+      };
+      // ---- Strategic moat: EvoMetaClaw self-evolving agent fleet ----
+      evo = new EvoMetaClaw(scene, layout, cade, kafca);
+      evo.spawnFleet(8);
+      // ---- Use case A: Virtual Land Tenure & Governance ----
+      land = new LandTenure(scene, layout, cade, chain, kafca, arm);
+      land.onEvent = (kind, zoneId) => {
+        if (kind === 'claim') { hud.notify(`ZONE ${zoneId} CLAIMED · MINTED LAND-${zoneId}`, 'info', 4500); audio.thwip && audio.thwip(); }
+      };
+      // ---- Use case B: AI-Collaborative Mission Control ----
+      mc = new MissionControl(scene, layout, kafca, evo, chain, arm);
+      mc.onEvent = (kind, plan) => {
+        if (kind === 'commit') { hud.notify(`MC — ${plan.mission} COMMITTED · +25⬡`, 'info', 5200); audio.walljump(); }
       };
       audio.initMusic('./assets/audio/trailer.mp3', Settings.data.music);
       applySettings();
@@ -462,6 +509,35 @@ function stepPlay(dt) {
   world.update(dt, player, nowSec, input.down('KeyE'), sky._nightF);
   const near = world.nearMonument(player);
   hud.prompt(near ? near.scanT / 1.2 : null);
+
+  // ---- Metaverse stack: EvoMetaClaw · Land Tenure · Mission Control ----
+  if (evo) evo.update(dt, player, sky);
+  if (land) land.update(dt, nowSec);
+  if (mc) mc.update(dt, nowSec);
+  // publish player trajectory at 1Hz (moat data — self-evolving agents key off this)
+  if (kafca && Math.floor(nowSec) !== Math.floor(nowSec - dt)) {
+    kafca.publish(TOPIC.TRAJECTORY, {
+      p: 'you', x: +player.pos.x.toFixed(1), y: +player.pos.y.toFixed(1), z: +player.pos.z.toFixed(1),
+      s: player.state, spd: +player.speed.toFixed(1)
+    });
+  }
+  // diegetic action prompts (land + mission control)
+  const zoneInfo = land && land.status(player.pos);
+  const inMC = mc && mc.isInRoom(player.pos);
+  hud.action(inMC ? 'MISSION CONTROL — [G] COMMIT PLAN' :
+             zoneInfo && !zoneInfo.claim ? `ZONE ${zoneInfo.zoneId} · UNCLAIMED · ${zoneInfo.cost}⬡  [C] CLAIM` :
+             zoneInfo && zoneInfo.mine ? `ZONE ${zoneInfo.zoneId} · YOURS` : null);
+  hud.setChain(chain);
+  // input actions
+  if (input.hit('KeyC') && zoneInfo && !zoneInfo.claim) {
+    const r = land.claim(player.pos);
+    if (!r.ok) hud.notify(r.msg, 'warn');
+  }
+  if (input.hit('KeyG') && inMC) {
+    const plan = mc.proposePlan();
+    mc.commitPlan(plan);
+  }
+
   sessionT += dt;
   audio.setWind(clamp(player.speed / 46, 0, 1));
 }
