@@ -19,11 +19,31 @@ export class HUD {
       missions: document.getElementById('hud-missions'),
       prompt: document.getElementById('hud-prompt'),
       promptBar: document.querySelector('#prompt-bar i'),
-      notifs: document.getElementById('notifications')
+      notifs: document.getElementById('notifications'),
+      chain: document.getElementById('hud-chain'),
+      action: document.getElementById('hud-action')
     };
-    this._last = { speed: -1, alt: -1, state: '', clock: '', fps: -1 };
+    this._last = { speed: -1, alt: -1, state: '', clock: '', fps: -1, chain: '', action: '' };
     this._hintTimer = 0;
     this._t = 0;
+  }
+
+  action(text) {
+    if (!this.el.action) return;
+    if (text === this._last.action) return;
+    this._last.action = text || '';
+    if (text) { this.el.action.textContent = text; this.el.action.classList.remove('hidden'); }
+    else this.el.action.classList.add('hidden');
+  }
+
+  setChain(chain) {
+    if (!this.el.chain || !chain) return;
+    const addr = chain.address() || '—';
+    const bal = chain.credits(addr) || 0;
+    const txt = `⬢ ${addr.slice(0, 8)} · ${bal} KAFC`;
+    if (txt === this._last.chain) return;
+    this._last.chain = txt;
+    this.el.chain.textContent = txt;
   }
 
   show(on) { this.el.hud.classList.toggle('visible', on); }
